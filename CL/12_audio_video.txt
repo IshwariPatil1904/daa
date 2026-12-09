@@ -1,0 +1,208 @@
+//client
+
+
+import java.io.*;
+import java.net.*;
+import java.util.Scanner;
+
+public class Client {
+    public static void main(String[] args) {
+        Scanner sc = new Scanner(System.in);
+
+        System.out.println("1. Send Audio File");
+        System.out.println("2. Send Video File");
+        System.out.println("3. Exit");
+        System.out.print("Enter your choice: ");
+        int choice = sc.nextInt();
+        sc.nextLine();
+
+        if (choice == 1) {
+            sendFile(sc, 5004, "AUDIO", 8192);
+        }
+        else if (choice == 2) {
+            sendFile(sc, 5005, "VIDEO", 65536);
+        }
+        else if (choice == 3) {
+            System.out.println("Client closed.");
+        }
+        else {
+            System.out.println("Invalid choice.");
+        }
+
+        sc.close();
+    }
+
+    static void sendFile(Scanner sc, int port, String type, int bufferSize) {
+        try {
+            System.out.print("Enter " + type + " file path/name: ");
+            String fileName = sc.nextLine().trim();
+
+            File file = new File(fileName);
+
+            if (!file.exists() || file.isDirectory()) {
+                System.out.println("File does not exist.");
+                return;
+            }
+
+            String lower = file.getName().toLowerCase();
+
+            boolean valid = false;
+
+            if (type.equals("AUDIO")) {
+                valid = lower.endsWith(".wav") || lower.endsWith(".mp3")
+                     || lower.endsWith(".aac") || lower.endsWith(".ogg")
+                     || lower.endsWith(".flac") || lower.endsWith(".m4a");
+            }
+            else {
+                valid = lower.endsWith(".mp4") || lower.endsWith(".mkv")
+                     || lower.endsWith(".avi") || lower.endsWith(".mov")
+                     || lower.endsWith(".flv") || lower.endsWith(".wmv");
+            }
+
+            if (!valid) {
+                System.out.println("Invalid file format.");
+                return;
+            }
+
+            Socket socket = new Socket("127.0.0.1", port);
+
+            DataOutputStream output = new DataOutputStream(
+                new BufferedOutputStream(socket.getOutputStream()));
+
+            DataInputStream input = new DataInputStream(
+                new BufferedInputStream(socket.getInputStream()));
+
+            output.writeUTF(file.getName());
+            output.writeLong(file.length());
+            output.flush();
+
+            System.out.println("Sending " + type + " file...");
+
+            FileInputStream fileInput = new FileInputStream(file);
+            byte[] buffer = new byte[bufferSize];
+            int bytesRead;
+            long totalSent = 0;
+
+            while ((bytesRead = fileInput.read(buffer)) != -1) {
+                output.write(buffer, 0, bytesRead);
+                totalSent += bytesRead;
+            }
+
+            output.flush();
+            fileInput.close();
+
+            String response = input.readUTF();
+
+            if (response.equals(type + "_TRANSFER_COMPLETE")) {
+                System.out.println("File transferred successfully.");
+                System.out.println("Total bytes sent: " + totalSent);
+            }
+            else {
+                System.out.println("File transfer failed.");
+            }
+
+            socket.close();
+            System.out.println("Client connection closed.");
+
+        }
+        catch (IOException e) {
+            System.out.println("Error: " + e.getMessage());
+        }
+    }
+}
+
+
+//server
+
+
+import java.io.*;
+import java.net.*;
+import java.util.Scanner;
+
+public class Server {
+    public static void main(String[] args) {
+        Scanner sc = new Scanner(System.in);
+
+        System.out.println("1. Receive Audio File");
+        System.out.println("2. Receive Video File");
+        System.out.print("Enter your choice: ");
+        int choice = sc.nextInt();
+
+        if (choice == 1) {
+            receiveFile(5004, "AUDIO", 8192);
+        }
+        else if (choice == 2) {
+            receiveFile(5005, "VIDEO", 65536);
+        }
+        else {
+            System.out.println("Invalid choice.");
+        }
+
+        sc.close();
+    }
+
+    static void receiveFile(int port, String type, int bufferSize) {
+        try {
+            ServerSocket serverSocket = new ServerSocket(port);
+
+            System.out.println(type + " Server listening on port " + port);
+
+            Socket socket = serverSocket.accept();
+
+            System.out.println("Client connected.");
+
+            DataInputStream input = new DataInputStream(
+                new BufferedInputStream(socket.getInputStream()));
+
+            DataOutputStream output = new DataOutputStream(
+                new BufferedOutputStream(socket.getOutputStream()));
+
+            String fileName = input.readUTF();
+            long fileSize = input.readLong();
+
+            System.out.println("Receiving file: " + fileName);
+            System.out.println("File size: " + fileSize + " bytes");
+
+            File receivedFile = new File("received_" + fileName);
+            FileOutputStream fileOut = new FileOutputStream(receivedFile);
+
+            byte[] buffer = new byte[bufferSize];
+            int bytesRead;
+            long totalReceived = 0;
+
+            while (totalReceived < fileSize &&
+                (bytesRead = input.read(buffer, 0,
+                (int) Math.min(buffer.length, fileSize - totalReceived))) != -1) {
+
+                fileOut.write(buffer, 0, bytesRead);
+                totalReceived += bytesRead;
+            }
+
+            fileOut.flush();
+            fileOut.close();
+
+            if (totalReceived == fileSize) {
+                System.out.println("File received successfully.");
+                System.out.println("Saved as: " + receivedFile.getName());
+
+                output.writeUTF(type + "_TRANSFER_COMPLETE");
+            }
+            else {
+                System.out.println("File reception incomplete.");
+
+                output.writeUTF(type + "_TRANSFER_FAILED");
+            }
+
+            output.flush();
+
+            socket.close();
+            serverSocket.close();
+
+            System.out.println("Server connection closed.");
+
+        }
+        catch (IOException e) {
+            System.out.println("Error: " + e.getMessage());
+        }
+    }
+}

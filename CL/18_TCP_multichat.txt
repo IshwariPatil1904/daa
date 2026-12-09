@@ -1,0 +1,187 @@
+//client
+
+
+import java.io.*;
+import java.net.*;
+import java.util.Scanner;
+
+public class TCPGroupClient {
+
+    static volatile boolean isWaiting = false;
+
+    public static void main(String[] args) throws Exception {
+
+        Socket socket = new Socket("localhost", 5000);
+        System.out.println("Connected to Server!");
+
+        Thread receiveThread = new Thread(new Runnable() {
+            public void run() {
+                try {
+                    BufferedReader in = new BufferedReader(
+                        new InputStreamReader(socket.getInputStream())
+                    );
+
+                    while (true) {
+                        String incomingMsg = in.readLine();
+
+                        if (incomingMsg == null)
+                            break;
+
+                        if (incomingMsg.equals("SERVER_ACK")) {
+                            isWaiting = false;
+                            System.out.println("ACK received. You can send next message:");
+                        } else {
+                            System.out.println(incomingMsg);
+                        }
+                    }
+
+                } catch (Exception e) {
+                    System.out.println("Connection closed.");
+                }
+            }
+        });
+
+        receiveThread.start();
+
+        PrintWriter out = new PrintWriter(
+            socket.getOutputStream(), true
+        );
+
+        Scanner scanner = new Scanner(System.in);
+
+        while (true) {
+
+            String myMsg = scanner.nextLine();
+
+            if (isWaiting) {
+                System.out.println("Locked! Waiting for Server ACK...");
+            } else {
+                out.println(myMsg);
+                isWaiting = true;
+
+                System.out.println("Message sent. Waiting for Server ACK...");
+            }
+        }
+    }
+}
+
+
+//server
+
+
+import java.io.*;
+import java.net.*;
+import java.util.Scanner;
+
+public class TCPGroupServer {
+
+    static PrintWriter[] clientWriters = new PrintWriter[10];
+    static int clientCounter = 1;
+
+    public static void main(String[] args) throws Exception {
+
+        ServerSocket serverSocket = new ServerSocket(5000);
+
+        System.out.println("TCP Server Started!");
+        System.out.println("Waiting for clients...");
+        System.out.println("Type 'ack <id>' to unlock a client.");
+        System.out.println("Type any other message to broadcast.");
+
+        Thread broadcastThread = new Thread(new Runnable() {
+            public void run() {
+
+                Scanner serverScanner = new Scanner(System.in);
+
+                while (true) {
+
+                    String serverMsg = serverScanner.nextLine();
+
+                    if (serverMsg.startsWith("ack ")) {
+
+                        int targetId = Integer.parseInt(
+                            serverMsg.substring(4).trim()
+                        );
+
+                        if (targetId >= 1 &&
+                            targetId < clientWriters.length &&
+                            clientWriters[targetId] != null) {
+
+                            clientWriters[targetId].println("SERVER_ACK");
+
+                            System.out.println(
+                                "ACK sent to Client " + targetId
+                            );
+
+                        } else {
+                            System.out.println(
+                                "Client " + targetId + " not found."
+                            );
+                        }
+
+                    } else {
+
+                        for (int i = 1; i < clientWriters.length; i++) {
+
+                            if (clientWriters[i] != null) {
+                                clientWriters[i].println(
+                                    "Server: " + serverMsg
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+        });
+
+        broadcastThread.start();
+
+        while (true) {
+
+            Socket socket = serverSocket.accept();
+
+            int myId = clientCounter++;
+
+            BufferedReader in = new BufferedReader(
+                new InputStreamReader(socket.getInputStream())
+            );
+
+            PrintWriter out = new PrintWriter(
+                socket.getOutputStream(), true
+            );
+
+            clientWriters[myId] = out;
+
+            out.println("Welcome! You are Client " + myId);
+
+            System.out.println(
+                "Client " + myId + " joined the server!"
+            );
+
+            Thread clientListener = new Thread(new Runnable() {
+                public void run() {
+
+                    try {
+                        while (true) {
+
+                            String msg = in.readLine();
+
+                            if (msg == null)
+                                break;
+
+                            System.out.println(
+                                "Client " + myId + ": " + msg
+                            );
+                        }
+
+                    } catch (Exception e) {
+                        System.out.println(
+                            "Client " + myId + " disconnected."
+                        );
+                    }
+                }
+            });
+
+            clientListener.start();
+        }
+    }
+}

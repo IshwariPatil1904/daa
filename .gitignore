@@ -1,0 +1,7 @@
+*.class
+*.exe
+*.o
+__pycache__/
+*.pdb
+*.ilk
+

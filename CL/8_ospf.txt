@@ -1,0 +1,146 @@
+1841 2960
+
+
+Copper Straight-Through (solid black):
+
+PC0 (Fa0) → Switch0 (Fa0/1)
+
+Switch0 (Fa0/2) → Router0 (Fa0/0)
+
+Router3 (Fa0/0) → Switch1 (Fa0/1)
+
+Switch1 (Fa0/2) → PC1 (Fa0)
+
+Copper Cross-Over (dashed black) — Top Path:
+
+Router0 (Fa0/1) → Router1 (Fa0/0)
+
+Router1 (Fa0/1) → Router3 (Fa0/1)
+
+Serial DCE (red zig-zag with clock) — Bottom Path:
+
+Router0 (S0/0/0) → Router2 (S0/0/0)
+
+Router2 (S0/0/1) → Router3*s0/0/0
+-----------------------------------------------
+Device,IPv4 Address,Subnet Mask,Default Gateway
+PC0,192.168.10.2,255.255.255.0,192.168.10.1
+PC1,192.168.20.2,255.255.255.0,192.168.20.1
+--------------------------------------------------
+
+router 0
+
+
+enable
+configure terminal
+hostname Router0
+
+interface FastEthernet0/0
+ip address 192.168.10.1 255.255.255.0
+no shutdown
+
+interface FastEthernet0/1
+ip address 10.1.1.1 255.255.255.0
+ip ospf cost 150
+no shutdown
+
+interface Serial0/0/0
+ip address 10.2.1.1 255.255.255.0
+ip ospf cost 50
+clock rate 64000
+no shutdown
+
+router ospf 1
+router-id 1.1.1.1
+network 192.168.10.0 0.0.0.255 area 0
+network 10.1.1.0 0.0.0.255 area 0
+network 10.2.1.0 0.0.0.255 area 0
+end
+write memory
+
+------------------------------------------
+
+router 1
+
+enable
+configure terminal
+hostname Router1
+
+interface FastEthernet0/0
+ip address 10.1.1.2 255.255.255.0
+ip ospf cost 150
+no shutdown
+
+interface FastEthernet0/1
+ip address 10.1.2.1 255.255.255.0
+ip ospf cost 10
+no shutdown
+
+router ospf 1
+router-id 2.2.2.2
+network 10.1.1.0 0.0.0.255 area 0
+network 10.1.2.0 0.0.0.255 area 0
+end
+write memory
+
+-----------------------------------------
+
+router 2
+
+enable
+configure terminal
+hostname Router2
+
+interface Serial0/0/0
+ip address 10.2.1.2 255.255.255.0
+ip ospf cost 50
+no shutdown
+
+interface Serial0/0/1
+ip address 10.2.2.1 255.255.255.0
+ip ospf cost 50
+clock rate 64000
+no shutdown
+
+router ospf 1
+router-id 3.3.3.3
+network 10.2.1.0 0.0.0.255 area 0
+network 10.2.2.0 0.0.0.255 area 0
+end
+write memory
+
+--------------------------------------------
+router 3
+
+enable
+configure terminal
+hostname Router3
+
+interface FastEthernet0/0
+ip address 192.168.20.1 255.255.255.0
+no shutdown
+
+interface FastEthernet0/1
+ip address 10.1.2.2 255.255.255.0
+ip ospf cost 10
+no shutdown
+
+interface Serial0/0/0
+ip address 10.2.2.2 255.255.255.0
+ip ospf cost 50
+no shutdown
+
+router ospf 1
+router-id 4.4.4.4
+network 192.168.20.0 0.0.0.255 area 0
+network 10.1.2.0 0.0.0.255 area 0
+network 10.2.2.0 0.0.0.255 area 0
+end
+write memory
+
+-----------------------
+
+show ip ospf neighbor
+show ip route ospf
+ping 192.168.20.2
+tracert 192.168.20.2

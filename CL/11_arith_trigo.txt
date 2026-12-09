@@ -1,0 +1,252 @@
+//client
+
+
+import java.io.*;
+import java.net.*;
+import java.util.Scanner;
+
+public class Client {
+    public static void main(String[] args) throws IOException {
+        Scanner sc = new Scanner(System.in);
+
+        System.out.println("1. Arithmetic");
+        System.out.println("2. Trigonometric");
+        System.out.println("3. Exit");
+        System.out.print("Enter choice: ");
+        int choice = sc.nextInt();
+        sc.nextLine();
+
+        if (choice == 1) {
+            arithmetic(sc);
+        }
+        else if (choice == 2) {
+            trigonometric(sc);
+        }
+        else {
+            System.out.println("Invalid choice or Exit.");
+        }
+
+        sc.close();
+    }
+
+    static void arithmetic(Scanner sc) throws IOException {
+        Socket socket = new Socket("127.0.0.1", 5002);
+
+        BufferedReader in = new BufferedReader(
+            new InputStreamReader(socket.getInputStream()));
+        PrintWriter out = new PrintWriter(socket.getOutputStream(), true);
+
+        while (true) {
+            System.out.print("Enter first number (or bye): ");
+            String a = sc.nextLine();
+
+            if (a.equalsIgnoreCase("bye")) {
+                out.println("bye");
+                break;
+            }
+
+            System.out.print("Enter second number: ");
+            String b = sc.nextLine();
+
+            System.out.print("Enter operator (+, -, *, /): ");
+            String op = sc.nextLine();
+
+            out.println(a);
+            out.println(b);
+            out.println(op);
+
+            System.out.println("Server: " + in.readLine());
+        }
+
+        socket.close();
+    }
+
+    static void trigonometric(Scanner sc) throws IOException {
+        Socket socket = new Socket("127.0.0.1", 5003);
+
+        BufferedReader in = new BufferedReader(
+            new InputStreamReader(socket.getInputStream()));
+        PrintWriter out = new PrintWriter(socket.getOutputStream(), true);
+
+        while (true) {
+            System.out.print("Enter function (sin, cos, tan) or bye: ");
+            String function = sc.nextLine();
+
+            if (function.equalsIgnoreCase("bye")) {
+                out.println("bye");
+                break;
+            }
+
+            if (!function.equalsIgnoreCase("sin") &&
+                !function.equalsIgnoreCase("cos") &&
+                !function.equalsIgnoreCase("tan")) {
+                System.out.println("Invalid function.");
+                continue;
+            }
+
+            System.out.print("Enter angle in degrees: ");
+            String angle = sc.nextLine();
+
+            out.println(function);
+            out.println(angle);
+
+            System.out.println("Server: " + in.readLine());
+        }
+
+        socket.close();
+    }
+}
+
+
+//server
+
+
+import java.io.*;
+import java.net.*;
+
+public class Server {
+    public static void main(String[] args) throws IOException {
+        java.util.Scanner sc = new java.util.Scanner(System.in);
+
+        System.out.println("1. Arithmetic Server");
+        System.out.println("2. Trigonometric Server");
+        System.out.print("Enter choice: ");
+        int choice = sc.nextInt();
+
+        if (choice == 1) {
+            arithmeticServer();
+        }
+        else if (choice == 2) {
+            trigonometricServer();
+        }
+        else {
+            System.out.println("Invalid choice.");
+        }
+
+        sc.close();
+    }
+
+    static void arithmeticServer() throws IOException {
+        ServerSocket serverSocket = new ServerSocket(5002);
+        System.out.println("Arithmetic Server waiting...");
+
+        Socket socket = serverSocket.accept();
+
+        BufferedReader in = new BufferedReader(
+            new InputStreamReader(socket.getInputStream()));
+        PrintWriter out = new PrintWriter(socket.getOutputStream(), true);
+
+        while (true) {
+            String first = in.readLine();
+
+            if (first == null || first.equalsIgnoreCase("bye")) {
+                break;
+            }
+
+            double a = Double.parseDouble(first);
+            double b = Double.parseDouble(in.readLine());
+            char op = in.readLine().charAt(0);
+
+            double result = 0;
+            boolean valid = true;
+
+            switch (op) {
+                case '+':
+                    result = a + b;
+                    break;
+
+                case '-':
+                    result = a - b;
+                    break;
+
+                case '*':
+                    result = a * b;
+                    break;
+
+                case '/':
+                    if (b == 0) {
+                        out.println("Error: Division by zero");
+                        valid = false;
+                    }
+                    else {
+                        result = a / b;
+                    }
+                    break;
+
+                default:
+                    out.println("Error: Invalid operator");
+                    valid = false;
+            }
+
+            if (valid) {
+                System.out.println("Computed: " + result);
+                out.println("Result = " + result);
+            }
+        }
+
+        socket.close();
+        serverSocket.close();
+    }
+
+    static void trigonometricServer() throws IOException {
+        ServerSocket serverSocket = new ServerSocket(5003);
+        System.out.println("Trigonometric Server waiting...");
+
+        Socket socket = serverSocket.accept();
+
+        BufferedReader in = new BufferedReader(
+            new InputStreamReader(socket.getInputStream()));
+        PrintWriter out = new PrintWriter(socket.getOutputStream(), true);
+
+        while (true) {
+            String function = in.readLine();
+
+            if (function == null || function.equalsIgnoreCase("bye")) {
+                break;
+            }
+
+            String angleInput = in.readLine();
+
+            if (angleInput == null) {
+                break;
+            }
+
+            double angle = Double.parseDouble(angleInput);
+            double radians = Math.toRadians(angle);
+            double result = 0;
+            boolean valid = true;
+
+            if (function.equalsIgnoreCase("sin")) {
+                result = Math.sin(radians);
+            }
+            else if (function.equalsIgnoreCase("cos")) {
+                result = Math.cos(radians);
+            }
+            else if (function.equalsIgnoreCase("tan")) {
+                if (Math.abs(Math.cos(radians)) < 1e-10) {
+                    out.println("Error: Tan is undefined");
+                    valid = false;
+                }
+                else {
+                    result = Math.tan(radians);
+                }
+            }
+            else {
+                out.println("Error: Invalid function");
+                valid = false;
+            }
+
+            if (valid) {
+                if (Math.abs(result) < 1e-10) {
+                    result = 0;
+                }
+
+                System.out.println("Computed: " + result);
+                out.println("Result = " + result);
+            }
+        }
+
+        socket.close();
+        serverSocket.close();
+    }
+}

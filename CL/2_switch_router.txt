@@ -1,0 +1,74 @@
+2911 2960
+
+--------------------------
+Copper Straight-Through (solid black line):
+
+PC0 (FastEthernet0) → Switch0 (FastEthernet0/1)
+
+PC1 (FastEthernet0) → Switch0 (FastEthernet0/2)
+
+Switch0 (GigabitEthernet0/1) → Router0 (GigabitEthernet0/0)
+
+Copper Cross-Over (dashed black line):
+
+PC2 (FastEthernet0) → Router0 (GigabitEthernet0/1)
+----------------------------
+Switch0
+
+enable
+configure terminal
+hostname LabSwitch
+enable secret cisco123
+
+vlan 10
+name Students
+exit
+
+interface fastEthernet 0/1
+switchport mode access
+switchport access vlan 10
+exit
+
+interface fastEthernet 0/2
+switchport mode access
+switchport access vlan 10
+exit
+
+interface gigabitEthernet 0/1
+switchport mode access
+switchport access vlan 10
+end
+write memory
+
+-----------------------------
+
+show vlan brief
+-------------------------------
+router 0
+
+enable
+configure terminal
+hostname LabRouter
+
+interface gigabitEthernet 0/0
+ip address 192.168.1.1 255.255.255.0
+no shutdown
+exit
+
+interface gigabitEthernet 0/1
+ip address 192.168.2.1 255.255.255.0
+no shutdown
+end
+write memory
+
+------------------------------------
+show ip interface brief
+--------------------------------------
+Device,IPv4 Address,Subnet Mask,Default Gateway
+PC0,192.168.1.2,255.255.255.0,192.168.1.1
+PC1,192.168.1.3,255.255.255.0,192.168.1.1
+PC2,192.168.2.2,255.255.255.0,192.168.2.1
+------------------------------------
+ping 192.168.1.3
+ping 192.168.2.2
+---------------------------------------

@@ -1,0 +1,58 @@
+2911 2960
+
+Parameter,Subnet A (Left LAN),Subnet B (Right LAN)
+Network Address,192.168.1.0/25,192.168.1.128/25
+Subnet Mask,255.255.255.128,255.255.255.128
+Usable IP Range,192.168.1.1 – 192.168.1.126,192.168.1.129 – 192.168.1.254
+Broadcast Address,192.168.1.127,192.168.1.255
+Default Gateway,192.168.1.1 (Router0 Gig0/0),192.168.1.129 (Router0 Gig0/1)
+
+------------------------------
+PC0 (FastEthernet0) → Switch0 (FastEthernet0/1)
+
+PC1 (FastEthernet0) → Switch0 (FastEthernet0/2)
+
+Switch0 (GigabitEthernet0/1) → Router0 (GigabitEthernet0/0)
+
+PC2 (FastEthernet0) → Switch1 (FastEthernet0/1)
+
+PC3 (FastEthernet0) → Switch1 (FastEthernet0/2)
+
+Switch1 (GigabitEthernet0/1) → Router0 (GigabitEthernet0/1)
+----------------------------------
+
+router 0
+
+enable
+configure terminal
+hostname Router0
+
+interface GigabitEthernet0/0
+ip address 192.168.1.1 255.255.255.128
+no shutdown
+exit
+
+interface GigabitEthernet0/1
+ip address 192.168.1.129 255.255.255.128
+no shutdown
+exit
+
+end
+write memory
+
+-----------------------
+show ip interface brief
+show ip route
+--------------------
+Device,Subnet,IPv4 Address,Subnet Mask,Default Gateway
+PC0,Subnet A,192.168.1.2,255.255.255.128,192.168.1.1
+PC1,Subnet A,192.168.1.3,255.255.255.128,192.168.1.1
+PC2,Subnet B,192.168.1.130,255.255.255.128,192.168.1.129
+PC3,Subnet B,192.168.1.131,255.255.255.128,192.168.1.129
+
+--------------------
+
+ping 192.168.1.3
+ping 192.168.1.1
+ping 192.168.1.130
+tracert 192.168.1.130

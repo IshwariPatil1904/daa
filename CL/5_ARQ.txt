@@ -1,0 +1,111 @@
+//receiver 
+
+
+import java.io.*;
+import java.net.*;
+import java.util.Scanner;
+
+public class ReceiverARQ {
+    public static void main(String[] args) throws Exception {
+        ServerSocket server = new ServerSocket(3333);
+        System.out.println("Receiver started. Waiting for sender...");
+
+        Socket connection = server.accept();
+
+        BufferedReader reader = new BufferedReader(new InputStreamReader(connection.getInputStream()));
+        PrintWriter writer = new PrintWriter(connection.getOutputStream(), true);
+        Scanner input = new Scanner(System.in);
+
+        int expectedFrame = 0;
+
+        while (true) {
+            String received = reader.readLine();
+
+            if (received == null)
+                break;
+
+            String[] tokens = received.split(":");
+
+            if (tokens.length == 2 && tokens[0].equals("Frame")) {
+                int frameNumber = Integer.parseInt(tokens[1]);
+
+                System.out.println("\nReceived Frame: " + frameNumber);
+                System.out.print("Enter 1 to accept or 0 to drop: ");
+                int choice = input.nextInt();
+
+                if (choice == 0) {
+                    System.out.println("Frame dropped.");
+                    continue;
+                }
+
+                if (frameNumber == expectedFrame) {
+                    System.out.println("Frame accepted.");
+                    expectedFrame = 1 - expectedFrame;
+                } else {
+                    System.out.println("Duplicate frame discarded.");
+                }
+
+                String ack = "ACK:" + expectedFrame;
+                writer.println(ack);
+                System.out.println("Sent " + ack);
+            }
+        }
+
+        connection.close();
+        server.close();
+    }
+}
+
+
+//sender
+
+
+import java.io.*;
+import java.net.*;
+import java.util.Scanner;
+
+public class SenderARQ {
+    public static void main(String[] args) throws Exception {
+        Socket client = new Socket("localhost", 3333);
+        client.setSoTimeout(10000);
+
+        BufferedReader reader = new BufferedReader(new InputStreamReader(client.getInputStream()));
+        PrintWriter writer = new PrintWriter(client.getOutputStream(), true);
+        Scanner input = new Scanner(System.in);
+
+        int sequence = 0;
+
+        while (true) {
+            System.out.print("\nPress Enter to send Frame " + sequence + ": ");
+            input.nextLine();
+
+            boolean success = false;
+
+            while (!success) {
+                writer.println("Frame:" + sequence);
+                System.out.println("Sent Frame: " + sequence);
+
+                try {
+                    String response = reader.readLine();
+
+                    if (response == null)
+                        return;
+
+                    System.out.println("Received " + response);
+
+                    int nextSequence = 1 - sequence;
+
+                    if (response.equals("ACK:" + nextSequence)) {
+                        System.out.println("Frame transmitted successfully.");
+                        sequence = nextSequence;
+                        success = true;
+                    } else {
+                        System.out.println("Wrong ACK. Retransmitting...");
+                    }
+                } catch (SocketTimeoutException e) {
+                    System.out.println("Timeout. Retransmitting Frame " + sequence);
+                }
+            }
+        }
+    }
+}

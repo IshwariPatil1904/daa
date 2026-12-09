@@ -1,0 +1,195 @@
+//server 
+
+
+import java.io.*;
+import java.net.*;
+
+public class UDPFileServer {
+    public static void main(String[] args) throws Exception {
+        DatagramSocket serverSocket = new DatagramSocket(4000, InetAddress.getByName("127.0.0.1"));
+
+        System.out.println("UDP Server listening on port 4000...");
+
+        while (true) {
+            byte[] metaBuffer = new byte[1024];
+            DatagramPacket metaPacket = new DatagramPacket(metaBuffer, metaBuffer.length);
+            serverSocket.receive(metaPacket);
+
+            String metadata = new String(metaPacket.getData(), 0, metaPacket.getLength()).trim();
+
+            if (metadata.equalsIgnoreCase("EXIT")) {
+                System.out.println("Server shutting down.");
+                break;
+            }
+
+            String[] parts = metadata.split("::");
+            String fileName = parts[0];
+            long fileSize = Long.parseLong(parts[1]);
+
+            System.out.println("\nReceiving: " + fileName);
+            System.out.println("File size: " + fileSize + " bytes");
+
+            FileOutputStream fos = new FileOutputStream("received_" + fileName);
+            byte[] buffer = new byte[4096];
+            long totalReceived = 0;
+
+            while (true) {
+                DatagramPacket packet = new DatagramPacket(buffer, buffer.length);
+                serverSocket.receive(packet);
+
+                int length = packet.getLength();
+
+                if (length == 7) {
+                    String marker = new String(packet.getData(), 0, length);
+                    if (marker.equals("__EOF__")) {
+                        break;
+                    }
+                }
+
+                fos.write(packet.getData(), 0, length);
+                totalReceived += length;
+            }
+
+            fos.close();
+
+            String response;
+
+            if (totalReceived == fileSize) {
+                response = "SUCCESS";
+                System.out.println("File received successfully.");
+            }
+            else {
+                response = "INCOMPLETE";
+                System.out.println("File reception incomplete.");
+            }
+
+            System.out.println("Total bytes received: " + totalReceived);
+
+            byte[] ack = response.getBytes();
+            DatagramPacket ackPacket = new DatagramPacket(
+                ack, ack.length, metaPacket.getAddress(), metaPacket.getPort());
+
+            serverSocket.send(ackPacket);
+        }
+
+        serverSocket.close();
+    }
+}
+
+
+
+//client
+
+
+import java.io.*;
+import java.net.*;
+import java.util.Scanner;
+
+public class UDPFileClient {
+    public static void main(String[] args) throws Exception {
+        Scanner sc = new Scanner(System.in);
+
+        InetAddress serverIP = InetAddress.getByName("127.0.0.1");
+        int serverPort = 4000;
+
+        DatagramSocket socket = new DatagramSocket();
+        socket.setSoTimeout(5000);
+
+        System.out.print("Enter file name to send: ");
+        String filePath = sc.nextLine().trim();
+
+        File file = new File(filePath);
+
+        if (!file.exists() || file.isDirectory()) {
+            System.out.println("File does not exist.");
+            socket.close();
+            sc.close();
+            return;
+        }
+
+        String fileName = file.getName();
+        String lower = fileName.toLowerCase();
+        String category = "Unknown";
+
+        if (lower.endsWith(".py") || lower.endsWith(".sh") ||
+            lower.endsWith(".js") || lower.endsWith(".cpp")) {
+            category = "Script";
+        }
+        else if (lower.endsWith(".txt") || lower.endsWith(".csv") ||
+                 lower.endsWith(".md")) {
+            category = "Text";
+        }
+        else if (lower.endsWith(".mp3") || lower.endsWith(".wav") ||
+                 lower.endsWith(".aac")) {
+            category = "Audio";
+        }
+        else if (lower.endsWith(".mp4") || lower.endsWith(".mkv") ||
+                 lower.endsWith(".avi")) {
+            category = "Video";
+        }
+
+        if (category.equals("Unknown")) {
+            System.out.println("Unsupported file format.");
+            socket.close();
+            sc.close();
+            return;
+        }
+
+        System.out.println("File Category: " + category);
+        System.out.println("File Size: " + file.length() + " bytes");
+
+        String metadata = fileName + "::" + file.length();
+        byte[] metaBytes = metadata.getBytes();
+
+        DatagramPacket metaPacket = new DatagramPacket(
+            metaBytes, metaBytes.length, serverIP, serverPort);
+
+        socket.send(metaPacket);
+
+        FileInputStream fis = new FileInputStream(file);
+        byte[] buffer = new byte[4096];
+        int bytesRead;
+        long totalSent = 0;
+
+        while ((bytesRead = fis.read(buffer)) != -1) {
+            DatagramPacket packet = new DatagramPacket(
+                buffer, bytesRead, serverIP, serverPort);
+
+            socket.send(packet);
+            totalSent += bytesRead;
+            Thread.sleep(1);
+        }
+
+        fis.close();
+
+        byte[] eof = "__EOF__".getBytes();
+
+        DatagramPacket eofPacket = new DatagramPacket(
+            eof, eof.length, serverIP, serverPort);
+
+        socket.send(eofPacket);
+
+        System.out.println("Total bytes sent: " + totalSent);
+
+        try {
+            byte[] ackBuffer = new byte[128];
+            DatagramPacket ackPacket = new DatagramPacket(
+                ackBuffer, ackBuffer.length);
+
+            socket.receive(ackPacket);
+
+            String response = new String(
+                ackPacket.getData(), 0, ackPacket.getLength());
+
+            System.out.println("Server Response: " + response);
+        }
+        catch (SocketTimeoutException e) {
+            System.out.println("Server response timeout.");
+        }
+
+        socket.close();
+        sc.close();
+
+        System.out.println("Client closed.");
+    }
+}
